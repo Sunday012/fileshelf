@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>File Shelf</title><link rel="stylesheet" href="/styles.css"><script defer src="/client.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="theme-color" content="#231742"><title>File Shelf</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/app-icon-192.png"><link rel="apple-touch-icon" href="/app-icon-180.png"><script defer src="/install-shelf.js"></script><link rel="stylesheet" href="/styles.css"><script defer src="/client.js"></script></head>
 <body data-view="__VIEW__">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><nav class="shell" aria-label="Main navigation">
@@ -13,6 +13,12 @@
       <div class="bar"><div><div class="kicker">THE LIBRARY</div><h2 id="public-title">Shared files</h2><p id="public-count" class="sub">Shared downloads</p></div><label class="search"><span class="sr">Search public files</span><input id="find" type="search" placeholder="Search files…" autocomplete="off"></label></div>
       <p id="public-status" class="status" role="status">Loading files…</p><ul id="public-list" class="list"></ul>
     </section>
+    <aside class="catalog install-panel" id="install-panel" aria-labelledby="install-title">
+      <div class="install-copy"><h2 id="install-title">Keep File Shelf handy</h2><p class="sub">Install it for quick access. No account needed.</p></div>
+      <div class="install-actions"><button type="button" class="primary" id="install-shelf" hidden>Install app</button>
+        <details><summary>How to install</summary><p><strong>Android or desktop:</strong> Choose <strong>Install app</strong> here or in your browser menu. On Android it may say <strong>Add to Home screen</strong>.</p><p><strong>iPhone:</strong> In Safari, tap <strong>Share → Add to Home Screen</strong>, turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</p></details>
+      </div>
+    </aside>
   </section>
   <section id="manage" aria-labelledby="manage-heading">
     <div class="hero compact"><div class="hero-copy"><div class="eyebrow"><span></span> OWNER DASHBOARD</div><h1 id="manage-heading">Your file shelf<span>.</span></h1><p>Keep files private or publish them to your public shelf when they’re ready.</p></div><div class="hero-actions"><a class="textlink hero-link" href="/">View public shelf <span aria-hidden="true">↗</span></a><button id="logout" class="action hero-link" type="button">Sign out</button></div></div>

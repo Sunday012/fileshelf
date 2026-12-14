@@ -32,3 +32,7 @@ The tests run with simulated identity/storage. The acceptance test on your deplo
 The browser queues up to 20 files at a time, checks each file separately, and continues after individual failures. You can retry failed files without retrying successful ones. Uploads travel directly from the browser to private Blob using a short-lived token limited to the reserved file. The app checks the stored file size before finalizing it. Downloads recheck the visibility record and proxy the private stream rather than exposing a storage link.
 
 The older Sites-hosted File Shelf stays independent. Its uploaded files and links do **not** move automatically.
+
+## Install File Shelf
+
+Open the public URL in a compatible browser and choose **Install app**. On iPhone use Safari’s **Share → Add to Home Screen**. The PWA opens the public shelf in its own window. It needs internet to browse or download current files. It does not cache files, visibility data, or private areas.
