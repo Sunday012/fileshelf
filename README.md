@@ -27,8 +27,8 @@ npm run build
 npm run dev
 ```
 
-The tests run with simulated identity/storage. The acceptance test on your deployed URL is: sign in at `/manage`, upload a test file above 6 MB (up to 25 MB), confirm it is private, publish it, then download from a signed-out browser. Make the file private and confirm that same link stops working. Existing downloads cannot be recalled.
+The tests run with simulated identity/storage. The acceptance test on your deployed URL is: sign in at `/manage`, select or drag in two test files (include one above 6 MB, each up to 25 MB), upload them, confirm both are private, publish one, then download it from a signed-out browser. Make the file private and confirm that same link stops working. Existing downloads cannot be recalled.
 
-Uploads travel directly from the browser to private Blob using a short-lived token limited to the reserved file. The app checks the stored file size before finalizing it. Downloads recheck the visibility record and proxy the private stream rather than exposing a storage link.
+The browser queues up to 20 files at a time, checks each file separately, and continues after individual failures. You can retry failed files without retrying successful ones. Uploads travel directly from the browser to private Blob using a short-lived token limited to the reserved file. The app checks the stored file size before finalizing it. Downloads recheck the visibility record and proxy the private stream rather than exposing a storage link.
 
 The older Sites-hosted File Shelf stays independent. Its uploaded files and links do **not** move automatically.

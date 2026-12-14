@@ -1,8 +1,8 @@
 import {upload} from "@vercel/blob/client";
+import {MAX_BATCH,validateFile,uploadBatch} from "./upload-queue.js";
 'use strict';
 const el=id=>document.getElementById(id);
 const view=document.body.dataset.view;
-const max=25*1024*1024;
 const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium'});
 const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
 let files=[];
@@ -11,17 +11,22 @@ const make=(tag,cls,label)=>{const n=document.createElement(tag);if(cls)n.classN
 async function api(path,opts) {
   const r=await fetch(path,opts);
   const j=await r.json();
-  if(!r.ok) throw new Error(j.error||'Try again in a moment.');
+  if(!r.ok) throw Object.assign(new Error(j.error||'Try again in a moment.'),{status:r.status});
   return j;
 }
 const manage='/api/manage/files';
 const button=(label,click,cls='')=>{const b=make('button','action '+cls,label);b.type='button';b.addEventListener('click',()=>click(b));return b};
 function render() {
   const list=el(view+'-list');list.replaceChildren();
-  const query=view==='public'?el('find').value.toLowerCase().trim():'';
-  const shown=files.filter(f=>f.name.toLowerCase().includes(query));
-  if(view==='public') el('public-count').textContent=files.length+' '+(files.length===1?'shared file':'shared files');
-  status(shown.length?'':query?'No files match that search.':view==='public'?'No public files yet. Check back when something has been shared.':'No uploads yet.');
+  const query=(el(view==='public'?'find':'manage-find')?.value||'').toLowerCase().trim();
+  const filter=el('visibility-filter')?.value||'all';
+  const kind=f=>!f.ready?'incomplete':f.is_public?'public':'private';
+  const shown=files.filter(f=>f.name.toLowerCase().includes(query)&&(view==='public'||filter==='all'||kind(f)===filter));
+  if(view==='public')el('public-count').textContent=files.length+' '+(files.length===1?'shared file':'shared files');
+  if(view==='manage'){
+    const total=el('manage-count');if(total)total.textContent=files.length+' '+(files.length===1?'file':'files');
+  }
+  status(shown.length?'':query||view==='manage'&&filter!=='all'?'No matching files.':view==='public'?'No public files yet. Check back when something has been shared.':'No uploads yet. Add files above to get started.');
   for(const f of shown) {
     const link='/file/'+encodeURIComponent(f.id);
     const row=make('li','row');
@@ -97,22 +102,81 @@ if(view==='manage'){
     try{await api('/api/logout',{method:'POST',headers:{'x-file-shelf':'manage'}});location.replace('/manage');}
     catch(e){status(e.message,true);b.disabled=false;}
   });
-  el('uploader').addEventListener('submit',async e=>{
+  el('manage-find')?.addEventListener('input',render);
+  el('visibility-filter')?.addEventListener('change',render);
+  const form=el('uploader'),picker=el('file'),zone=el('drop-zone');
+  const queue=el('upload-queue'),submit=el('upload-submit'),notice=el('upload-status');
+  let batch=[],busy=false;
+  const message=(text,error=false)=>{notice.textContent=text;notice.toggleAttribute('data-error',error);};
+  const updateEntry=entry=>{
+    const state={
+      queued:'Ready to upload',uploading:'Uploading… '+entry.progress+'%',verifying:'Verifying upload…',
+      done:'Uploaded privately',failed:entry.error,invalid:entry.error
+    }[entry.state];
+    entry.detail.textContent=size(entry.file.size)+' · '+state;
+    entry.row.dataset.state=entry.state;
+    entry.progressBar.hidden=!['uploading','verifying'].includes(entry.state);
+    entry.progressBar.value=entry.progress;
+    entry.remove.disabled=busy;
+  };
+  const updateQueue=()=>{
+    const count=batch.filter(entry=>entry.state==='queued'||entry.state==='failed').length;
+    queue.hidden=batch.length===0;picker.disabled=busy;submit.disabled=busy||!count;
+    form.setAttribute('aria-busy',String(busy));
+    submit.textContent=busy?'Uploading…':count?'Upload '+count+' '+(count===1?'file':'files')+' privately':'Upload privately';
+    batch.forEach(updateEntry);
+  };
+  const addFiles=items=>{
+    if(busy)return;
+    const existing=batch.filter(x=>x.state!=='done');
+    for(const x of batch)if(x.state==='done')x.row.remove();
+    batch=existing;
+    let overflow=false;
+    for(const file of items){
+      if(batch.length>=MAX_BATCH){overflow=true;break;}
+      const error=validateFile(file),entry={file,error,state:error?'invalid':'queued',progress:0};
+      entry.row=make('li','queue-row');
+      const name=make('span','queue-name',file.name);
+      entry.detail=make('span','queue-detail');
+      entry.progressBar=make('progress','queue-progress');entry.progressBar.max=100;
+      entry.progressBar.setAttribute('aria-label','Upload progress for '+file.name);
+      entry.remove=button('Remove',()=>{
+        batch=batch.filter(x=>x!==entry);entry.row.remove();updateQueue();
+      });
+      entry.remove.setAttribute('aria-label','Remove '+file.name+' from queue');
+      const details=make('div','queue-copy');details.append(name,entry.detail,entry.progressBar);
+      entry.row.append(details,entry.remove);queue.append(entry.row);batch.push(entry);
+    }
+    message(overflow?'You can queue up to '+MAX_BATCH+' files at a time.':'',overflow);
+    updateQueue();
+  };
+  picker.addEventListener('change',()=>{addFiles(picker.files);picker.value='';});
+  const fileDrag=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
+  document.addEventListener('dragover',e=>{if(fileDrag(e))e.preventDefault();});
+  document.addEventListener('drop',e=>{if(fileDrag(e))e.preventDefault();});
+  zone.addEventListener('dragover',e=>{if(!fileDrag(e))return;e.preventDefault();e.dataTransfer.dropEffect=busy?'none':'copy';if(!busy)zone.classList.add('drop-active');});
+  zone.addEventListener('dragleave',e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove('drop-active');});
+  zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drop-active');if(e.dataTransfer?.files.length)addFiles(e.dataTransfer.files);});
+  form.addEventListener('submit',async e=>{
     e.preventDefault();
-    const f=el('file').files[0];
-    if(!f)return;
-    if(!f.size||f.size>max){status('Choose a non-empty file no larger than 25 MB.',true);return;}
-    status('Uploading privately…');
-    await change(e.submitter,async()=>{
-      const ticket=await api(manage,{method:'POST',headers:{'x-file-shelf':'manage','Content-Type':'application/json'},body:JSON.stringify({name:f.name,size:f.size})});
-      try{
-        await upload(ticket.pathname,f,{access:'private',handleUploadUrl:'/api/blob/upload',multipart:true,contentType:'application/octet-stream',
-          onUploadProgress:({percentage})=>status('Uploading privately… '+Math.floor(percentage)+'%')
-        });
-        await api(manage+'/'+ticket.id,{method:'PUT',headers:{'x-file-shelf':'manage'}});
-        el('uploader').reset();
-      } catch(error) { await refresh(); throw error; }
-    },'Uploaded privately. Publish it when you’re ready.');
+    if(busy||!batch.some(x=>x.state==='queued'||x.state==='failed'))return;
+    busy=true;updateQueue();
+    const targets=batch.filter(x=>x.state==='queued'||x.state==='failed');
+    message('Uploading '+targets.length+' '+(targets.length===1?'file':'files')+' privately…');
+    const headers={'x-file-shelf':'manage'};
+    try{
+      await uploadBatch(targets,{
+        reserve:file=>api(manage,{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({name:file.name,size:file.size})}),
+        transfer:(file,ticket,progress)=>upload(ticket.pathname,file,{access:'private',handleUploadUrl:'/api/blob/upload',multipart:true,contentType:'application/octet-stream',onUploadProgress:({percentage})=>progress(percentage)}),
+        finish:ticket=>api(manage+'/'+ticket.id,{method:'PUT',headers}),
+        changed:updateEntry
+      });
+      const done=targets.filter(x=>x.state==='done').length,failed=targets.length-done;
+      const refreshed=await refresh();
+      const result=done?done+' '+(done===1?'file uploaded':'files uploaded')+' privately. ':'';
+      message((result+(failed?failed+' failed. Fix the issue or retry from the queue.':!refreshed?'Refresh the page to see your files.':'Publish files when you’re ready.')).trim(),!!failed);
+    }finally{busy=false;updateQueue();}
   });
+  updateQueue();
   refresh();
 }
