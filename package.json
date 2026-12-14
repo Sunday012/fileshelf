@@ -1,1 +1,1 @@
-{"name":"file-shelf","private":true,"type":"module","scripts":{"build":"node scripts/build.mjs","test":"node --test"}}
+{"name":"file-shelf","version":"1.0.0","private":true,"type":"module","engines":{"node":">=22.13.0"},"scripts":{"assets":"node scripts/build-assets.mjs","dev":"npm run assets && next dev","build":"npm run assets && next build","start":"next start","test":"node --test"},"dependencies":{"@supabase/ssr":"0.12.7","@supabase/supabase-js":"2.120.0","esbuild":"0.27.7","next":"16.5.1","react":"19.3.1","react-dom":"19.3.1","tus-js-client":"4.3.1"}}

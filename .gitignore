@@ -4,3 +4,10 @@ node_modules/
 .env
 
 .openai/hosting.json
+
+.next/
+.env*
+!.env.example
+public/client.js
+public/styles.css
+lib/page.generated.js
