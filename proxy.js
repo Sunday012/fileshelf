@@ -1,8 +1,3 @@
-import {getNeonAuth} from './lib/neon.js';
-
-// Limit the SDK's verifier exchange to the owner sign-in callback. Ordinary
-// public browsing and authorization on management endpoints remain unchanged.
-export function proxy(request) {
-  return getNeonAuth().middleware({loginUrl:'/manage'})(request);
-}
+// Old links land on the sign-in screen; the one-time code is verified by POST.
+export function proxy(request){return Response.redirect(new URL('/manage?login=expired',request.url),303);}
 export const config={matcher:'/auth/callback'};

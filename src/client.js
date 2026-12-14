@@ -64,16 +64,32 @@ async function change(b,job,done){
 }
 if(view==='public'){el('find').addEventListener('input',render);refresh();}
 if(view==='signin'){
-  const form=el('login-form');
+  const form=el('login-form'),code=el('code-form'),p=el('login-status');
+  const email=form.elements.email;
+  const send=(path,body)=>api(path,{method:'POST',headers:{'x-file-shelf':'manage','Content-Type':'application/json'},body:JSON.stringify(body)});
+  let requestedEmail='';
   if(new URLSearchParams(location.search).get('login')==='expired'){
-    el('login-status').textContent='That sign-in link could not be used. Request a fresh link.';
+    p.textContent='Email links are no longer used. Request a sign-in code below.';
   }
-  form.addEventListener('submit',async e=>{
-    e.preventDefault();const b=e.submitter,p=el('login-status');b.disabled=true;p.removeAttribute('data-error');p.textContent='Requesting link…';
-    try{const data=new FormData(form);await api('/api/login',{method:'POST',headers:{'x-file-shelf':'manage','Content-Type':'application/json'},body:JSON.stringify({email:data.get('email')})});p.textContent='If that is the owner email, a sign-in link has been sent. Open it in this browser.';}
-    catch(e){p.textContent=e.message;p.setAttribute('data-error','');}
+  email.addEventListener('input',()=>{requestedEmail='';code.hidden=true;});
+  async function submit(e,waiting,job){
+    e.preventDefault();const b=e.submitter;b.disabled=true;p.removeAttribute('data-error');p.textContent=waiting;
+    try{await job();}
+    catch(err){p.textContent=err.message;p.setAttribute('data-error','');}
     finally{b.disabled=false;}
-  });
+  }
+  form.addEventListener('submit',e=>submit(e,'Sending code…',async()=>{
+    const target=email.value.trim();
+    await send('/api/login',{email:target});
+    if(target!==email.value.trim())return;
+    requestedEmail=target;code.reset();code.hidden=false;code.elements.otp.focus();
+    p.textContent='If that is the owner email, a six-digit code has been sent.';
+  }));
+  code.addEventListener('submit',e=>submit(e,'Signing in…',async()=>{
+    if(!requestedEmail)throw new Error('Request a code first.');
+    await send('/api/login/verify',{email:requestedEmail,otp:code.elements.otp.value});
+    location.replace('/manage');
+  }));
 }
 if(view==='manage'){
   el('logout').addEventListener('click',async e=>{

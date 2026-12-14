@@ -16,13 +16,15 @@ function fixture(){
     read:async id=>objects.has(id)?new ReadableStream({start(c){c.enqueue(objects.get(id));c.close();}}):null,
   };
   const handler=createHandler({page:'view=__VIEW__',getStore:()=>data,getAuth:async()=>({
-    owner:async()=>auth,sendOwnerLink:async(e)=>{if(e===owner)requestedEmails.push(e);},logout:async()=>{auth=false;}
+    owner:async()=>auth,sendOwnerCode:async(e)=>{if(e===owner)requestedEmails.push(e);},
+    verifyOwnerCode:async(e,otp)=>{if(e!==owner||otp!=='123456'||!requestedEmails.includes(e))return false;auth=true;return true;},
+    logout:async()=>{auth=false;}
   })});
-  return {objects,requestedEmails,completeLink:()=>{auth=true;},request:(path,method='GET',headers={},body)=>handler(new Request(base+path,{method,headers,body}))};
+  return {objects,requestedEmails,request:(path,method='GET',headers={},body)=>handler(new Request(base+path,{method,headers,body}))};
 }
 const origin={'Origin':base,'x-file-shelf':'manage'};
 const json={...origin,'Content-Type':'application/json'};
-const login=async f=>{const response=await f.request('/api/login','POST',json,JSON.stringify({email:owner}));f.completeLink();return response;};
+const login=async f=>{await f.request('/api/login','POST',json,JSON.stringify({email:owner}));return f.request('/api/login/verify','POST',json,JSON.stringify({email:owner,otp:'123456'}));};
 test('management requires verified sign-in and same-site writes',async()=>{
   const f=fixture();
   assert.equal(await (await f.request('/manage')).text(),'view=signin');
@@ -80,14 +82,22 @@ test('legacy identity headers do not authorize the Vercel worker',async()=>{
   assert.equal((await f.request(manage,'GET',{'oai-authenticated-user-email':'owner@example.com','oai-authenticated-user-id':owner})).status,403);
 });
 
-test('requesting an email link is not itself authentication',async()=>{
+test('code issuance is not sign-in; wrong, malformed, and cross-origin codes are rejected',async()=>{
   const f=fixture();
   assert.equal((await f.request('/api/login','POST',json,JSON.stringify({email:'visitor@example.test'}))).status,200);
   assert.deepEqual(f.requestedEmails,[]);
   assert.equal((await f.request('/api/login','POST',json,JSON.stringify({email:owner}))).status,200);
   assert.deepEqual(f.requestedEmails,[owner]);
   assert.equal((await f.request(manage)).status,403);
+  const verify=(email,otp,headers=json)=>f.request('/api/login/verify','POST',headers,JSON.stringify({email,otp}));
+  assert.equal((await verify(owner,'123456',{...json,Origin:'https://else.example'})).status,403);
+  assert.equal((await verify(owner,'not-a-code')).status,400);
+  assert.equal((await verify('visitor@example.test','123456')).status,401);
+  assert.equal((await verify(owner,'111111')).status,401);
+  assert.equal((await f.request(manage)).status,403);
+  assert.equal((await verify(owner,'123456')).status,200);
+  assert.equal((await f.request(manage)).status,200);
   const callback=await f.request('/auth/callback');
   assert.equal(callback.status,303);
-  assert.equal(callback.headers.get('location'),'/manage');
+  assert.equal(callback.headers.get('location'),'/manage?login=expired');
 });

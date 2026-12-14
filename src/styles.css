@@ -7,3 +7,5 @@
 body:not([data-view=public]) #public,body:not([data-view=manage]) #manage,body:not([data-view=signin]) #signin{display:none}
 @media(max-width:650px){.shell{width:calc(100% - 26px)}.top nav{min-height:60px}.hero{margin-top:18px;min-height:225px;border-radius:16px;padding:25px}.hero h1{font-size:clamp(2.5rem,11vw,4rem)}.hero p{max-width:30ch}.art{display:none}.wide{display:none}.catalog{margin-top:17px}.search,.search input{width:100%}.row{flex-wrap:wrap}.row .actions{margin-left:57px;width:calc(100% - 57px)}.upload .primary{width:100%}.foot{display:block}.foot span{display:block}.nav{text-align:right}}
 .auth{max-width:560px;display:grid;gap:14px}.auth label{display:grid;gap:5px;font-weight:650}.auth input{border:1px solid #c4cddd;border-radius:9px;padding:10px 12px;background:#fbfcff;color:#142137;width:100%}.auth .primary{justify-self:start}.auth .status{margin-top:0}
+
+.auth[hidden]{display:none}
