@@ -1,0 +1,74 @@
+'use strict';
+const el=id=>document.getElementById(id);
+const view=document.body.dataset.view;
+const max=25*1024*1024;
+const date=new Intl.DateTimeFormat(undefined,{dateStyle:'medium'});
+const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+let files=[];
+const status=(msg,error=false)=>{const p=el(view+'-status');p.textContent=msg;p.toggleAttribute('data-error',error)};
+const make=(tag,cls,label)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(label!==undefined)n.textContent=label;return n};
+async function api(path,opts) {
+  const r=await fetch(path,opts);
+  const j=await r.json();
+  if(!r.ok) throw new Error(j.error||'Try again in a moment.');
+  return j;
+}
+const manage='/api/manage/files';
+const button=(label,click,cls='')=>{const b=make('button','action '+cls,label);b.type='button';b.addEventListener('click',()=>click(b));return b};
+function render() {
+  const list=el(view+'-list');list.replaceChildren();
+  const query=view==='public'?el('find').value.toLowerCase().trim():'';
+  const shown=files.filter(f=>f.name.toLowerCase().includes(query));
+  if(view==='public') el('public-count').textContent=files.length+' '+(files.length===1?'shared file':'shared files');
+  status(shown.length?'':query?'No files match that search.':view==='public'?'No public files yet. Check back when something has been shared.':'No uploads yet.');
+  for(const f of shown) {
+    const link='/file/'+encodeURIComponent(f.id);
+    const row=make('li','row');
+    let ext=(f.name.includes('.')?f.name.split('.').pop():'').slice(0,4).toUpperCase()||'FILE';
+    const icon=make('span','badgeicon',ext);icon.setAttribute('aria-hidden','true');
+    const info=make('div','row-main');info.append(make('div','filename',f.name),make('div','meta',size(f.size)+' · '+date.format(new Date(f.created_at))));
+    const actions=make('div','actions');
+    const download=make('a','action','Download');download.href=link;download.setAttribute('aria-label','Download '+f.name);
+    if(view==='manage') {
+      const flag=f.is_public?1:0;
+      const pill=make('span','pill'+(flag?'':' private'),flag?'Public':'Private');info.append(pill);
+      actions.append(button(flag?'Make private':'Publish',async b=>{
+        if(!flag&&!confirm('Publish this file? Anyone visiting the shelf will be able to download it.'))return;
+        await change(b,()=>api(manage+'/'+f.id,{method:'PATCH',headers:{'x-file-shelf':'manage','x-file-visibility':flag?'private':'public'}}),flag?'File is now private.':'File published.');
+      }));
+      if(flag)actions.append(button('Copy link',async b=>{
+        try{await navigator.clipboard.writeText(new URL(link,location.origin).href);b.textContent='Copied';}
+        catch{prompt('Copy this public link:',new URL(link,location.origin).href);}
+      }));
+      actions.append(download,button('Delete',async b=>{
+        if(confirm('Permanently delete this file? Its download link will stop working.')) await change(b,()=>api(manage+'/'+f.id,{method:'DELETE',headers:{'x-file-shelf':'manage'}}),'File deleted.');
+      },'danger'));
+    } else actions.append(download);
+    row.append(icon,info,actions);list.append(row);
+  }
+}
+async function refresh(){
+  try{files=(await api(view==='manage'?manage:'/api/public')).files;render();return true;}
+  catch(e){status(e.message,true);return false;}
+}
+async function change(b,job,done){
+  b.disabled=true;
+  try{await job();if(await refresh())status(done);}
+  catch(e){status(e.message,true);}
+  finally{b.disabled=false;}
+}
+if(view==='public'){el('find').addEventListener('input',render);refresh();}
+if(view==='manage'){
+  el('uploader').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const f=el('file').files[0];
+    if(!f)return;
+    if(f.size>max){status('Choose a file no larger than 25 MB.',true);return;}
+    status('Uploading privately…');
+    await change(e.submitter,async()=>{
+      await api(manage,{method:'POST',headers:{'x-file-shelf':'manage','x-file-name':encodeURIComponent(f.name)},body:f});
+      el('uploader').reset();
+    },'Uploaded privately. Publish it when you’re ready.');
+  });
+  refresh();
+}

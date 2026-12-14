@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>File Shelf</title><link rel="stylesheet" href="/styles.css"><script defer src="/client.js"></script></head>
+<body data-view="__VIEW__">
+<header class="top"><nav class="shell" aria-label="Main navigation"><a class="brand" href="/"><span class="mark" aria-hidden="true">▱</span> File Shelf</a><a class="nav" href="/manage">Manage files</a></nav></header>
+<main class="shell">
+  <section id="public">
+    <div class="hero"><div><div class="eyebrow"><span></span> OPEN TO EVERYONE</div><h1>Pick up a file.</h1><p>Browse and download anything shared here.<br class="wide"> No account needed.</p></div><div class="art" aria-hidden="true"><i></i><i></i><i><b></b><b></b><b></b></i></div></div>
+    <section class="catalog" aria-labelledby="public-title">
+      <div class="bar"><div><h2 id="public-title">Public files</h2><p id="public-count" class="sub">Shared downloads</p></div><label class="search"><span class="sr">Search public files</span><input id="find" type="search" placeholder="Search files…" autocomplete="off"></label></div>
+      <p id="public-status" class="status" role="status">Loading files…</p><ul id="public-list" class="list"></ul>
+    </section>
+  </section>
+  <section id="manage">
+    <div class="hero compact"><div><div class="eyebrow"><span></span> OWNER DASHBOARD</div><h1>Your file shelf.</h1><p>Uploads start private. Publish only what you want anyone to see.</p></div></div>
+    <div class="catalog">
+      <form id="uploader"><div class="bar"><div><h2>Upload a file</h2><p class="sub">Up to 25 MB. Only you can see new uploads.</p></div></div>
+      <div class="upload"><label class="picker"><span class="sr">Choose a file to upload</span><input id="file" type="file" required></label><button class="primary" type="submit">Upload privately</button></div></form>
+      <div class="bar own"><div><h2>Your files</h2><p class="sub">Make a file private to turn off public access.</p></div><a class="textlink" href="/">View public shelf</a></div>
+      <p id="manage-status" class="status" role="status">Loading files…</p><ul id="manage-list" class="list"></ul>
+    </div>
+  </section>
+  <section id="signin"><div class="hero compact"><div><div class="eyebrow"><span></span> OWNER DASHBOARD</div><h1>Owner sign-in.</h1><p>Sign in with the ChatGPT account that owns this shelf.</p><a class="primary" href="/signin-with-chatgpt?return_to=%2Fmanage" target="_top">Sign in with ChatGPT</a></div></div></section>
+</main>
+<footer class="shell foot"><span>File Shelf</span><span>Only files marked public appear on this shelf.</span></footer>
+</body></html>
