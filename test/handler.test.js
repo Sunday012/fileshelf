@@ -1,19 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandler} from '../lib/handler.js';
-const base='https://shelf.example',manage='/api/manage/files',owner='owner@example.test',invite='/api/manage/uploaders';
+const base='https://shelf.example',manage='/api/manage/files',owner='owner@example.test',aliceShelf='5fd725d3-27c6-4197-a4cf-3a0ed07f520e',bobShelf='8fd725d3-27c6-4197-a4cf-3a0ed07f520e';
 function fixture(){
   const objects=new Map(),records=new Map();
-  let auth=null;const requestedEmails=[],approved=new Map();
+  let auth=null;const requestedEmails=[],approved=new Map([['alice@example.test',true],['bob@example.test',true]]);
+  const shelfIds={[aliceShelf]:'alice@example.test',[bobShelf]:'bob@example.test'};
   const data={
-    listPublic:async()=>[...records.values()].filter(row=>row.ready&&row.is_public),
+    listPublic:async (ownerId=null)=>[...records.values()].filter(row=>row.owner_id===ownerId&&row.ready&&row.is_public),
     listOwned:async ownerId=>[...records.values()].filter(row=>row.owner_id===ownerId),
-    invites:{
-      list:async()=>[...approved].map(([email,active])=>({email,active})),
-      add:async email=>email!==owner&&!!approved.set(email,true),
-      revoke:async email=>approved.has(email)&&!!approved.set(email,false)
-    },
-    get:async id=>records.get(id),count:async()=>records.size,
+    shelves:{byPublicId:async id=>shelfIds[id]&&approved.get(shelfIds[id])?{account_id:shelfIds[id]}:null},
+    get:async id=>{const f=records.get(id);return f&&{...f,shelf_active:f.owner_id===null||approved.get(f.owner_id)===true};},count:async()=>records.size,
     reserve:async row=>!!records.set(row.id,{...row,owner_id:row.ownerId,ready:false,is_public:false}),
     size:async id=>objects.get(id)?.length,
     complete:async id=>{records.get(id).ready=true;return true;},
@@ -22,12 +19,12 @@ function fixture(){
     read:async id=>objects.has(id)?new ReadableStream({start(c){c.enqueue(objects.get(id));c.close();}}):null,
   };
   const handler=createHandler({page:'view=__VIEW__',getStore:()=>data,getAuth:async()=>({
-    viewer:async()=>auth===owner?{role:'owner',fileOwnerId:null}:approved.get(auth)?{role:'uploader',fileOwnerId:auth}:null,
+    viewer:async()=>auth===owner?{role:'owner',fileOwnerId:null,shelfPath:'/'}:approved.get(auth)?{role:'uploader',fileOwnerId:auth,shelfPath:'/s/'+Object.keys(shelfIds).find(x=>shelfIds[x]===auth)}:null,
     sendCode:async(e)=>{if(e===owner||approved.get(e))requestedEmails.push(e);},
     verifyCode:async(e,otp)=>{if((e!==owner&&!approved.get(e))||otp!=='123456'||!requestedEmails.includes(e))return false;auth=e;return true;},
     logout:async()=>{auth=null;}
   })});
-  return {objects,requestedEmails,request:(path,method='GET',headers={},body)=>handler(new Request(base+path,{method,headers,body}))};
+  return {objects,requestedEmails,approved,request:(path,method='GET',headers={},body)=>handler(new Request(base+path,{method,headers,body}))};
 }
 const origin={'Origin':base,'x-file-shelf':'manage'};
 const json={...origin,'Content-Type':'application/json'};
@@ -117,16 +114,12 @@ test('invited uploaders can publish their own files but not read or mutate other
   const make=async name=>(await (await post(manage,{name,size:3})).json()).id;
   const become=async email=>{assert.equal((await login(f,email)).status,200);};
   await become(owner);
-  assert.equal((await f.request(invite,'POST',{...json,Origin:'https://else.example'},JSON.stringify({email:alice}))).status,403);
-  assert.equal((await post(invite,{email:alice})).status,200);
-  assert.equal((await post(invite,{email:bob})).status,200);
   const original=await make('owner.txt');
   f.objects.set(original,new Uint8Array([1,2,3]));
   assert.equal((await f.request(manage+'/'+original,'PUT',origin)).status,200);
   await become(alice);
   assert.deepEqual((await (await f.request(manage)).json()).files,[]);
-  assert.equal((await f.request(invite)).status,403);
-  assert.equal((await post(invite,{email:'uninvited@example.test'})).status,403);
+  assert.deepEqual(await (await f.request('/api/manage/shelf')).json(),{path:'/s/'+aliceShelf});
   assert.equal((await f.request('/file/'+original)).status,404);
   for(const method of ['PUT','PATCH','DELETE'])assert.equal((await f.request(manage+'/'+original,method,{...origin,'x-file-visibility':'public'})).status,404);
   const aliceFile=await make('alice.txt');f.objects.set(aliceFile,new Uint8Array([1,2,3]));
@@ -136,9 +129,15 @@ test('invited uploaders can publish their own files but not read or mutate other
   assert.equal((await f.request('/file/'+aliceFile)).status,404);
   await become(alice);
   assert.equal((await f.request(manage+'/'+aliceFile,'PATCH',{...origin,'x-file-visibility':'public'})).status,200);
+  await f.request('/api/logout','POST',origin);
+  assert.equal((await f.request('/s/'+aliceShelf)).status,200);
+  assert.deepEqual((await (await f.request('/api/public')).json()).files,[]);
+  assert.deepEqual((await (await f.request('/api/public/'+aliceShelf)).json()).files.map(x=>x.name),['alice.txt']);
+  assert.deepEqual((await (await f.request('/api/public/'+bobShelf)).json()).files,[]);
+  assert.equal((await f.request('/s/invalid')).status,404);
   await become(owner);
-  assert.equal((await f.request(invite,'DELETE',json,JSON.stringify({email:alice}))).status,200);
+  f.approved.set(alice,false);
   assert.equal((await login(f,alice)).status,401);
-  assert.equal((await f.request('/file/'+aliceFile)).status,200);
+  assert.equal((await f.request('/file/'+aliceFile)).status,404);
   assert.deepEqual((await (await f.request(manage)).json()).files.map(x=>x.name),['owner.txt']);
 });
