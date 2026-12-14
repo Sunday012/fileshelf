@@ -4,7 +4,7 @@ Owner-managed file sharing. Uploads start private. Publish a file to list it and
 
 ## Set up and deploy
 
-1. Create or select a dedicated **Neon** database. Run [neon/001_fileshelf.sql](neon/001_fileshelf.sql) in the SQL Editor on that branch. Set `DATABASE_URL` to its pooled connection string.
+1. Create or select a dedicated **Neon** database. Run [neon/001_fileshelf.sql](neon/001_fileshelf.sql) and then [neon/002_raise_upload_limit.sql](neon/002_raise_upload_limit.sql) in the SQL Editor on that branch. Existing deployments only need the second migration. Set `DATABASE_URL` to its pooled connection string.
 2. Enable **Neon Auth** on that branch and allow email sign-in with one-time codes for existing accounts. Create the owner user in that branch's Auth console, then set `FILE_SHELF_OWNER_ID` to the user's ID and `FILE_SHELF_OWNER_EMAIL` to that user's email. Turn off email sign-ups. The app has no public registration route; it sends a code only to the configured address, and only the matching account ID can manage files. Add the deployed app's origin to your Neon Auth trusted domains. Set the Auth URL and generate the cookie secret locally (for example, `openssl rand -base64 32`).
 3. Import **this branch** into Vercel as a **Next.js** project and use Node.js 22 or newer. Create and connect a **Private** Blob store under the project's Storage settings. It supplies `BLOB_READ_WRITE_TOKEN`. Do not connect a Public Blob store.
 4. Fill the environment variables listed in [.env.example](.env.example) in the Vercel project and redeploy. Set database credentials, cookie secret, and Blob token as sensitive. Do not commit them or add a `NEXT_PUBLIC_` prefix. To serve public downloads, use a production URL that does not require Vercel Deployment Protection sign-in.
@@ -27,7 +27,7 @@ npm run build
 npm run dev
 ```
 
-The tests run with simulated identity/storage. The acceptance test on your deployed URL is: sign in at `/manage`, select or drag in two test files (include one above 6 MB, each up to 25 MB), upload them, confirm both are private, publish one, then download it from a signed-out browser. Make the file private and confirm that same link stops working. Existing downloads cannot be recalled.
+The tests run with simulated identity/storage. The acceptance test on your deployed URL is: sign in at `/manage`, select or drag in two test files (include one above 6 MB, each up to 50 MB), upload them, confirm both are private, publish one, then download it from a signed-out browser. Make the file private and confirm that same link stops working. Existing downloads cannot be recalled.
 
 The browser queues up to 20 files at a time, checks each file separately, and continues after individual failures. You can retry failed files without retrying successful ones. Uploads travel directly from the browser to private Blob using a short-lived token limited to the reserved file. The app checks the stored file size before finalizing it. Downloads recheck the visibility record and proxy the private stream rather than exposing a storage link.
 

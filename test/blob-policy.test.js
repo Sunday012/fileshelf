@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBlobUpload} from '../lib/blob-policy.js';
 const base='https://shelf.example',id='9fd725d3-27c6-4197-a4cf-3a0ed07f520e',pathname='fileshelf/'+id;
-function fixture({owner=true,ready=false}={}){
+function fixture({owner=true,ready=false,size=200}={}){
   return createBlobUpload({
-    getAuth:async()=>({owner:async()=>owner}),getStore:()=>({get:async key=>key===id?{id,ready,size:200}:null}),
+    getAuth:async()=>({owner:async()=>owner}),getStore:()=>({get:async key=>key===id?{id,ready,size}:null}),
     token:()=> 'test-token',handleUpload:({body,onBeforeGenerateToken})=>onBeforeGenerateToken(body.payload.pathname)
   });
 }
@@ -24,4 +24,10 @@ test('reservation limits size and disallows overwrites',async()=>{
   assert.equal(claimed.addRandomSuffix,false);
   assert.deepEqual(claimed.allowedContentTypes,['application/octet-stream']);
   assert.ok(claimed.validUntil>Date.now());
+});
+
+test('large reservation is signed only up to the 50 MB maximum', async()=>{
+  const max=50*1024*1024;
+  assert.equal((await fixture({size:max})(req(base),body(pathname))).maximumSizeInBytes,max);
+  assert.equal(await fixture({size:max+1})(req(base),body(pathname)),null);
 });

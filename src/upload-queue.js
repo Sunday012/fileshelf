@@ -1,9 +1,10 @@
-export const MAX_FILE_BYTES=25*1024*1024;
+import {MAX_FILE_MB,MAX_FILE_BYTES} from '../lib/upload-limits.js';
+export {MAX_FILE_BYTES};
 export const MAX_BATCH=20;
 
 export function validateFile(file){
   if(!file.size)return 'This file is empty.';
-  if(file.size>MAX_FILE_BYTES)return 'This file exceeds 25 MB.';
+  if(file.size>MAX_FILE_BYTES)return `This file exceeds ${MAX_FILE_MB} MB.`;
   if(Array.from(file.name).length>180)return 'Use a filename of 180 characters or fewer.';
   return '';
 }

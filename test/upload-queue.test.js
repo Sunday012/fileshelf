@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {MAX_FILE_BYTES,validateFile,uploadBatch} from '../src/upload-queue.js';
 const entry=(name)=>({file:{name,size:10},state:'queued'});
-test('individual validation allows up to 25 MB and gives per-file errors',()=>{
-  assert.equal(validateFile({name:'first.txt',size:MAX_FILE_BYTES}),'');
-  assert.match(validateFile({name:'huge.zip',size:MAX_FILE_BYTES+1}),/25 MB/);
+test('individual validation allows up to 50 MB and gives per-file errors',()=>{
+  for (const mb of [35.6,39.4,50])assert.equal(validateFile({name:'first.txt',size:Math.ceil(mb*1024*1024)}),'');
+  assert.match(validateFile({name:'huge.zip',size:MAX_FILE_BYTES+1}),/50 MB/);
   assert.match(validateFile({name:'empty.txt',size:0}),/empty/);
 });
 test('mixed batch completes independently and retries the same upload reservation',async()=>{

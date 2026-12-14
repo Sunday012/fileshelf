@@ -70,11 +70,13 @@ test('signed direct upload is finalized privately; live access is rechecked for 
   assert.equal((await f.request(record,'DELETE',origin)).status,200);
   assert.equal(f.objects.has(id),false);
 });
-test('25 MB limit applies before signing; large JSON bodies are rejected',async()=>{
+test('50 MB limit applies before signing; large JSON bodies are rejected',async()=>{
   const f=fixture();await login(f);
   const create=size=>f.request(manage,'POST',json,JSON.stringify({name:'big.zip',size}));
-  assert.equal((await create(25*1024*1024)).status,201);
-  assert.equal((await create(25*1024*1024+1)).status,413);
+  assert.equal((await create(Math.ceil(35.6*1024*1024))).status,201);
+  assert.equal((await create(Math.ceil(39.4*1024*1024))).status,201);
+  assert.equal((await create(50*1024*1024)).status,201);
+  assert.equal((await create(50*1024*1024+1)).status,413);
   assert.equal((await f.request(manage,'POST',json,JSON.stringify({name:'x'.repeat(3000),size:200}))).status,400);
 });
 test('legacy identity headers do not authorize the Vercel worker',async()=>{
