@@ -21,7 +21,7 @@
     </aside>
   </section>
   <section id="manage" aria-labelledby="manage-heading">
-    <div class="hero compact"><div class="hero-copy"><div class="eyebrow"><span></span> OWNER DASHBOARD</div><h1 id="manage-heading">Your file shelf<span>.</span></h1><p>Keep files private or publish them to your public shelf when they’re ready.</p></div><div class="hero-actions"><a class="textlink hero-link" href="/">View public shelf <span aria-hidden="true">↗</span></a><button id="logout" class="action hero-link" type="button">Sign out</button></div></div>
+    <div class="hero compact"><div class="hero-copy"><div class="eyebrow"><span></span> UPLOAD DASHBOARD</div><h1 id="manage-heading">Your file shelf<span>.</span></h1><p>Keep files private or publish them to your public shelf when they’re ready.</p></div><div class="hero-actions"><a class="textlink hero-link" href="/">View public shelf <span aria-hidden="true">↗</span></a><button id="logout" class="action hero-link" type="button">Sign out</button></div></div>
     <form class="catalog upload-card" id="uploader">
       <div class="bar"><div><div class="kicker">ADD TO YOUR SHELF</div><h2>Upload files</h2><p class="sub">Up to 50 MB per file. New uploads are private.</p></div><span class="privacy-tag"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M8 10V7a4 4 0 1 1 8 0v3" stroke="currentColor" stroke-width="1.8"/></svg> Private by default</span></div>
       <div class="drop-zone" id="drop-zone">
@@ -40,8 +40,13 @@
       </div>
       <p id="manage-status" class="status" role="status">Loading files…</p><ul id="manage-list" class="list"></ul>
     </section>
+    <section class="catalog access-panel" id="uploaders-panel" __INVITES_HIDDEN__ aria-labelledby="uploaders-title">
+      <div class="bar"><div><div class="kicker">OWNER CONTROLS</div><h2 id="uploaders-title">Invite uploaders</h2><p class="sub">Allow an email with a File Shelf account, then share this sign-in link. They can publish only their own files.</p></div><button class="action" id="copy-uploader-link" type="button">Copy sign-in link</button></div>
+      <form class="invite-form" method="post" action="/api/manage/uploaders" id="invite-form"><label><span>Uploader email</span><input type="email" name="email" maxlength="254" required></label><button class="primary" type="submit">Allow uploader</button></form>
+      <p class="status" role="status" id="invite-status"></p><ul class="list" id="invite-list"></ul>
+    </section>
   </section>
-  <section id="signin" aria-labelledby="signin-heading"><div class="hero compact"><div class="hero-copy"><div class="eyebrow"><span></span> OWNER DASHBOARD</div><h1 id="signin-heading">Owner sign-in<span>.</span></h1><p>Enter the owner email and we’ll send you a one-time code.</p></div></div>
+  <section id="signin" aria-labelledby="signin-heading"><div class="hero compact"><div class="hero-copy"><div class="eyebrow"><span></span> UPLOAD DASHBOARD</div><h1 id="signin-heading">Uploader sign-in<span>.</span></h1><p>Sign in with your invited email. Public downloads don’t need an account.</p></div></div>
     <div class="catalog auth-card">
       <form class="auth" id="login-form" method="post" action="/api/login"><label>Email<input type="email" name="email" autocomplete="username" required></label><button class="primary" type="submit">Email me a code</button></form>
       <form class="auth" id="code-form" method="post" action="/api/login/verify" hidden><label>Sign-in code<input type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><button class="primary" type="submit">Sign in</button></form>

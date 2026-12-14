@@ -88,7 +88,7 @@ if(view==='signin'){
     await send('/api/login',{email:target});
     if(target!==email.value.trim())return;
     requestedEmail=target;code.reset();code.hidden=false;code.elements.otp.focus();
-    p.textContent='If that is the owner email, a six-digit code has been sent.';
+    p.textContent='If that email has uploader access, a six-digit code has been sent.';
   }));
   code.addEventListener('submit',e=>submit(e,'Signing in…',async()=>{
     if(!requestedEmail)throw new Error('Request a code first.');
@@ -102,6 +102,46 @@ if(view==='manage'){
     try{await api('/api/logout',{method:'POST',headers:{'x-file-shelf':'manage'}});location.replace('/manage');}
     catch(e){status(e.message,true);b.disabled=false;}
   });
+  const invitesPanel=el('uploaders-panel');
+  if(invitesPanel&&!invitesPanel.hidden){
+    const endpoint='/api/manage/uploaders',list=el('invite-list'),info=el('invite-status'),inviteForm=el('invite-form');
+    const setStatus=(msg,error=false)=>{info.textContent=msg;info.toggleAttribute('data-error',error);};
+    const changeAccess=(method,email)=>api(endpoint,{method,headers:{'x-file-shelf':'manage','Content-Type':'application/json'},body:JSON.stringify({email})});
+    async function showUploaders(){
+      const {uploaders}=await api(endpoint);
+      list.replaceChildren();
+      for(const u of uploaders){
+        const li=make('li','row'),detail=make('div','row-main');
+        detail.append(make('div','filename',u.email),make('span','pill'+(u.active?'':' private'),u.active?(u.joined?'Active':'Invited'):'Access removed'));
+        const toggle=button(u.active?'Remove access':'Restore access',async b=>{
+          if(u.active&&!confirm('Remove upload and editing access? Any files already published will stay public.'))return;
+          b.disabled=true;
+          try{await changeAccess(u.active?'DELETE':'POST',u.email);await showUploaders();setStatus(u.active?'Uploader access removed.':'Uploader access restored.');}
+          catch(err){setStatus(err.message,true);}
+          finally{b.disabled=false;}
+        });
+        toggle.setAttribute('aria-label',(u.active?'Remove access for ':'Restore access for ')+u.email);
+        li.append(detail,toggle);list.append(li);
+      }
+      if(!uploaders.length)list.append(make('li','sub','No uploaders invited yet.'));
+    }
+    inviteForm.addEventListener('submit',async e=>{
+      e.preventDefault();e.submitter.disabled=true;
+      try{
+        await changeAccess('POST',inviteForm.elements.email.value);
+        inviteForm.reset();
+        await showUploaders();
+        setStatus('Access allowed. Once their account is set up, share the sign-in link with them.');
+      }catch(err){setStatus(err.message,true);}
+      finally{e.submitter.disabled=false;}
+    });
+    el('copy-uploader-link').addEventListener('click',async()=>{
+      const link=new URL('/manage',location.origin).href;
+      try{await navigator.clipboard.writeText(link);setStatus('Sign-in link copied.');}
+      catch{setStatus('Share this link: '+link);}
+    });
+    showUploaders().catch(err=>setStatus(err.message,true));
+  }
   el('manage-find')?.addEventListener('input',render);
   el('visibility-filter')?.addEventListener('change',render);
   const form=el('uploader'),picker=el('file'),zone=el('drop-zone');
