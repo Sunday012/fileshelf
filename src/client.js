@@ -1,3 +1,4 @@
+import {upload} from "@vercel/blob/client";
 'use strict';
 const el=id=>document.getElementById(id);
 const view=document.body.dataset.view;
@@ -29,7 +30,11 @@ function render() {
     const info=make('div','row-main');info.append(make('div','filename',f.name),make('div','meta',size(f.size)+' · '+date.format(new Date(f.created_at))));
     const actions=make('div','actions');
     const download=make('a','action','Download');download.href=link;download.setAttribute('aria-label','Download '+f.name);
-    if(view==='manage') {
+    if(view==='manage'&&!f.ready) {
+      info.append(make('span','pill private','Upload incomplete'));
+      actions.append(button('Finish upload',b=>change(b,()=>api(manage+'/'+f.id,{method:'PUT',headers:{'x-file-shelf':'manage'}}),'Upload verified and kept private.')));
+      actions.append(button('Remove',async b=>{if(confirm('Remove this incomplete upload?'))await change(b,()=>api(manage+'/'+f.id,{method:'DELETE',headers:{'x-file-shelf':'manage'}}),'Incomplete upload removed.');},'danger'));
+    } else if(view==='manage') {
       const flag=f.is_public?1:0;
       const pill=make('span','pill'+(flag?'':' private'),flag?'Public':'Private');info.append(pill);
       actions.append(button(flag?'Make private':'Publish',async b=>{
@@ -58,16 +63,35 @@ async function change(b,job,done){
   finally{b.disabled=false;}
 }
 if(view==='public'){el('find').addEventListener('input',render);refresh();}
+if(view==='signin'){
+  const form=el('login-form');
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();const b=e.submitter,p=el('login-status');b.disabled=true;p.textContent='Signing in…';
+    try{const data=new FormData(form);await api('/api/login',{method:'POST',headers:{'x-file-shelf':'manage','Content-Type':'application/json'},body:JSON.stringify({email:data.get('email'),password:data.get('password')})});location.replace('/manage');}
+    catch(e){p.textContent=e.message;p.setAttribute('data-error','');b.disabled=false;}
+  });
+}
 if(view==='manage'){
+  el('logout').addEventListener('click',async e=>{
+    const b=e.currentTarget;b.disabled=true;
+    try{await api('/api/logout',{method:'POST',headers:{'x-file-shelf':'manage'}});location.replace('/manage');}
+    catch(e){status(e.message,true);b.disabled=false;}
+  });
   el('uploader').addEventListener('submit',async e=>{
     e.preventDefault();
     const f=el('file').files[0];
     if(!f)return;
-    if(f.size>max){status('Choose a file no larger than 25 MB.',true);return;}
+    if(!f.size||f.size>max){status('Choose a non-empty file no larger than 25 MB.',true);return;}
     status('Uploading privately…');
     await change(e.submitter,async()=>{
-      await api(manage,{method:'POST',headers:{'x-file-shelf':'manage','x-file-name':encodeURIComponent(f.name)},body:f});
-      el('uploader').reset();
+      const ticket=await api(manage,{method:'POST',headers:{'x-file-shelf':'manage','Content-Type':'application/json'},body:JSON.stringify({name:f.name,size:f.size})});
+      try{
+        await upload(ticket.pathname,f,{access:'private',handleUploadUrl:'/api/blob/upload',multipart:true,contentType:'application/octet-stream',
+          onUploadProgress:({percentage})=>status('Uploading privately… '+Math.floor(percentage)+'%')
+        });
+        await api(manage+'/'+ticket.id,{method:'PUT',headers:{'x-file-shelf':'manage'}});
+        el('uploader').reset();
+      } catch(error) { await refresh(); throw error; }
     },'Uploaded privately. Publish it when you’re ready.');
   });
   refresh();
