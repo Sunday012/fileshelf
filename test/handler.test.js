@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHandler} from '../lib/handler.js';
-const base='https://shelf.example',manage='/api/manage/files',owner='verified-owner';
+const base='https://shelf.example',manage='/api/manage/files',owner='owner@example.test';
 function fixture(){
   const objects=new Map(),records=new Map();
-  let auth=false;
+  let auth=false;const requestedEmails=[];
   const data={
     list:async owner=>[...records.values()].filter(row=>owner||row.ready&&row.is_public),
     get:async id=>records.get(id),count:async()=>records.size,
@@ -16,13 +16,13 @@ function fixture(){
     read:async id=>objects.has(id)?new ReadableStream({start(c){c.enqueue(objects.get(id));c.close();}}):null,
   };
   const handler=createHandler({page:'view=__VIEW__',getStore:()=>data,getAuth:async()=>({
-    owner:async()=>auth,login:async(e,p)=>auth=e===owner&&p==='test-only',logout:async()=>{auth=false;}
+    owner:async()=>auth,sendOwnerLink:async(e)=>{if(e===owner)requestedEmails.push(e);},logout:async()=>{auth=false;}
   })});
-  return {objects,request:(path,method='GET',headers={},body)=>handler(new Request(base+path,{method,headers,body}))};
+  return {objects,requestedEmails,completeLink:()=>{auth=true;},request:(path,method='GET',headers={},body)=>handler(new Request(base+path,{method,headers,body}))};
 }
 const origin={'Origin':base,'x-file-shelf':'manage'};
 const json={...origin,'Content-Type':'application/json'};
-const login=f=>f.request('/api/login','POST',json,JSON.stringify({email:owner,password:'test-only'}));
+const login=async f=>{const response=await f.request('/api/login','POST',json,JSON.stringify({email:owner}));f.completeLink();return response;};
 test('management requires verified sign-in and same-site writes',async()=>{
   const f=fixture();
   assert.equal(await (await f.request('/manage')).text(),'view=signin');
@@ -78,4 +78,16 @@ test('25 MB limit applies before signing; large JSON bodies are rejected',async(
 test('legacy identity headers do not authorize the Vercel worker',async()=>{
   const f=fixture();
   assert.equal((await f.request(manage,'GET',{'oai-authenticated-user-email':'owner@example.com','oai-authenticated-user-id':owner})).status,403);
+});
+
+test('requesting an email link is not itself authentication',async()=>{
+  const f=fixture();
+  assert.equal((await f.request('/api/login','POST',json,JSON.stringify({email:'visitor@example.test'}))).status,200);
+  assert.deepEqual(f.requestedEmails,[]);
+  assert.equal((await f.request('/api/login','POST',json,JSON.stringify({email:owner}))).status,200);
+  assert.deepEqual(f.requestedEmails,[owner]);
+  assert.equal((await f.request(manage)).status,403);
+  const callback=await f.request('/auth/callback');
+  assert.equal(callback.status,303);
+  assert.equal(callback.headers.get('location'),'/manage');
 });

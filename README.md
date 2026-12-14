@@ -5,7 +5,7 @@ Owner-managed file sharing. Uploads start private. Publish a file to list it and
 ## Set up and deploy
 
 1. Create or select a dedicated **Neon** database. Run [neon/001_fileshelf.sql](neon/001_fileshelf.sql) in the SQL Editor on that branch. Set `DATABASE_URL` to its pooled connection string.
-2. Enable **Neon Auth** on that branch and enable email/password sign-in. Create or use an existing email/password user in that branch's Auth instance, then set `FILE_SHELF_OWNER_ID` to that user's ID in Neon Auth. The app has no public registration route; only the configured ID can manage files. Add the deployed app's origin to your Neon Auth trusted domains. Set the Auth URL and generate the cookie secret locally (for example, `openssl rand -base64 32`).
+2. Enable **Neon Auth** on that branch and enable Magic Link sign-in. Create the owner user in that branch's Auth console, then set `FILE_SHELF_OWNER_ID` to the user's ID and `FILE_SHELF_OWNER_EMAIL` to that user's email. Turn off email sign-ups. The app has no public registration route; it sends a link only to the configured address, and only the matching account ID can manage files. Add the deployed app's origin to your Neon Auth trusted domains. Set the Auth URL and generate the cookie secret locally (for example, `openssl rand -base64 32`).
 3. Import **this branch** into Vercel as a **Next.js** project and use Node.js 22 or newer. Create and connect a **Private** Blob store under the project's Storage settings. It supplies `BLOB_READ_WRITE_TOKEN`. Do not connect a Public Blob store.
 4. Fill the environment variables listed in [.env.example](.env.example) in the Vercel project and redeploy. Set database credentials, cookie secret, and Blob token as sensitive. Do not commit them or add a `NEXT_PUBLIC_` prefix. To serve public downloads, use a production URL that does not require Vercel Deployment Protection sign-in.
 
@@ -15,6 +15,7 @@ Owner-managed file sharing. Uploads start private. Publish a file to list it and
 | `NEON_AUTH_BASE_URL` | Base URL of Neon Auth on that database branch |
 | `NEON_AUTH_COOKIE_SECRET` | Secure random secret for the signed session cache, at least 32 characters |
 | `FILE_SHELF_OWNER_ID` | Exact Neon Auth user ID permitted to manage files |
+| `FILE_SHELF_OWNER_EMAIL` | Email allowed to request an owner sign-in link |
 | `BLOB_READ_WRITE_TOKEN` | Server-side token from the private Vercel Blob store |
 
 ## Build and test

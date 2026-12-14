@@ -65,10 +65,14 @@ async function change(b,job,done){
 if(view==='public'){el('find').addEventListener('input',render);refresh();}
 if(view==='signin'){
   const form=el('login-form');
+  if(new URLSearchParams(location.search).get('login')==='expired'){
+    el('login-status').textContent='That sign-in link could not be used. Request a fresh link.';
+  }
   form.addEventListener('submit',async e=>{
-    e.preventDefault();const b=e.submitter,p=el('login-status');b.disabled=true;p.textContent='Signing in…';
-    try{const data=new FormData(form);await api('/api/login',{method:'POST',headers:{'x-file-shelf':'manage','Content-Type':'application/json'},body:JSON.stringify({email:data.get('email'),password:data.get('password')})});location.replace('/manage');}
-    catch(e){p.textContent=e.message;p.setAttribute('data-error','');b.disabled=false;}
+    e.preventDefault();const b=e.submitter,p=el('login-status');b.disabled=true;p.removeAttribute('data-error');p.textContent='Requesting link…';
+    try{const data=new FormData(form);await api('/api/login',{method:'POST',headers:{'x-file-shelf':'manage','Content-Type':'application/json'},body:JSON.stringify({email:data.get('email')})});p.textContent='If that is the owner email, a sign-in link has been sent. Open it in this browser.';}
+    catch(e){p.textContent=e.message;p.setAttribute('data-error','');}
+    finally{b.disabled=false;}
   });
 }
 if(view==='manage'){
